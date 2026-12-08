@@ -7,7 +7,7 @@
 shadcn/ui gives you buttons and inputs, not the screens a SaaS app is made of. [Joinery UI](https://joineryui.com) is a shadcn registry of complete in-app screens, so you or your coding agent can add billing, members or settings in one command instead of building them from primitives.
 
 - **Screens, not only primitives**: billing, members, settings, data tables, dashboards and AI agents.
-- **One command**: `npx shadcn@latest add @joinery/<name>` brings the theme, the npm packages and every item a piece builds on.
+- **One command, no account**: `npx shadcn@latest add https://joineryui.com/r/<name>.json` brings the theme, the npm packages and every item a piece builds on.
 - **Your code**: the source lands in your repo, there is no runtime package to keep up to date.
 - **Ready for agents**: llms.txt, an agent skill and a read-only docs MCP server, so Claude Code, Cursor or Codex pick the right item.
 - **React, Tailwind CSS 4 and Radix UI**, designed in Figma first.
@@ -16,13 +16,15 @@ This repository mirrors the source of the 88 free items, exactly as the shadcn C
 
 ## Install
 
-Create a free account at [joineryui.com](https://joineryui.com/sign-in), copy your registry token from your account page, then follow [the docs](https://joineryui.com/docs):
+No account or token needed. Add any free item from its URL:
 
 ```bash
-npx shadcn@latest add @joinery/<name>
+npx shadcn@latest add https://joineryui.com/r/<name>.json
 ```
 
-The CLI adds the Joinery theme, the npm packages and every item a piece builds on. You can also copy a folder from `components/joinery` by hand; it expects the Joinery theme tokens and `cn` from `@/lib/utils`.
+For example `npx shadcn@latest add https://joineryui.com/r/data-table.json`. The CLI adds the Joinery theme, the npm packages and every item a piece builds on. You can also copy a folder from `components/joinery` by hand; it expects the Joinery theme tokens and `cn` from `@/lib/utils`.
+
+Pro items install with `@joinery/<name>` and a Pro token, see [the docs](https://joineryui.com/docs).
 
 ## Using with AI
 
