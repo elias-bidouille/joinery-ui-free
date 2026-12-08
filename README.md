@@ -2,7 +2,7 @@
 
 ![An agent installs three Joinery screens with the shadcn CLI](.github/demo.gif)
 
-<sub>Plan picker and members table are Pro, settings layout is free.</sub>
+<sub>Dashboard overview, data table and settings layout, all three free in this repo.</sub>
 
 shadcn/ui gives you buttons and inputs, not the screens a SaaS app is made of. [Joinery UI](https://joineryui.com) is a shadcn registry of complete in-app screens, so you or your coding agent can add billing, members or settings in one command instead of building them from primitives.
 
