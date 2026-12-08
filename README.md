@@ -1,6 +1,16 @@
 # Joinery UI, free items
 
-The free components and screens of [Joinery UI](https://joineryui.com), a shadcn registry of in-app SaaS screens: billing, members, settings, data tables, dashboards and AI agents. Built with React, Tailwind CSS 4 and Radix UI, designed in Figma first.
+![An agent installs three Joinery screens with the shadcn CLI](.github/demo.gif)
+
+<sub>Plan picker and members table are Pro, settings layout is free.</sub>
+
+shadcn/ui gives you buttons and inputs, not the screens a SaaS app is made of. [Joinery UI](https://joineryui.com) is a shadcn registry of complete in-app screens, so you or your coding agent can add billing, members or settings in one command instead of building them from primitives.
+
+- **Screens, not only primitives**: billing, members, settings, data tables, dashboards and AI agents.
+- **One command**: `npx shadcn@latest add @joinery/<name>` brings the theme, the npm packages and every item a piece builds on.
+- **Your code**: the source lands in your repo, there is no runtime package to keep up to date.
+- **Ready for agents**: llms.txt, an agent skill and a read-only docs MCP server, so Claude Code, Cursor or Codex pick the right item.
+- **React, Tailwind CSS 4 and Radix UI**, designed in Figma first.
 
 This repository mirrors the source of the 88 free items, exactly as the shadcn CLI installs them. The 107 Pro items live on [joineryui.com](https://joineryui.com/pricing).
 
