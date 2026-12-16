@@ -59,7 +59,8 @@ export const defaultCommandGroups: CommandGroup[] = [
 ];
 
 // Motion: the highlight glides between rows, filtered-out rows fade away while the rest slide
-// up into place, the empty state springs in, the dialog pops with a blur that clears.
+// up into place, the empty state springs in, the dialog pops with a blur that clears. The words you
+// type are picked out in ink inside each label.
 const GLIDE: Transition = { type: "spring", stiffness: 700, damping: 46, mass: 0.5 };
 const SETTLE: Transition = { type: "spring", stiffness: 520, damping: 40, mass: 0.6 };
 const POP: Transition = { type: "spring", stiffness: 480, damping: 32, mass: 0.7 };
@@ -72,6 +73,37 @@ function matches(item: CommandItem, q: string) {
     .split(/\s+/)
     .filter(Boolean)
     .every((w) => hay.includes(w));
+}
+
+/** The label with the typed words picked out in ink, so you see why each row matched. */
+function Highlighted({ text, query }: { text: string; query: string }) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return <>{text}</>;
+  const lower = text.toLowerCase();
+  // Mark every character covered by a typed word, then group runs of marked and plain text
+  const marked = new Array<boolean>(text.length).fill(false);
+  for (const w of words) {
+    for (let at = lower.indexOf(w); at !== -1; at = lower.indexOf(w, at + w.length)) marked.fill(true, at, at + w.length);
+  }
+  const runs: { text: string; hit: boolean }[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const last = runs[runs.length - 1];
+    if (last && last.hit === marked[i]) last.text += text[i];
+    else runs.push({ text: text[i], hit: marked[i] });
+  }
+  return (
+    <>
+      {runs.map((r, i) =>
+        r.hit ? (
+          <span key={i} className="font-medium text-ink">
+            {r.text}
+          </span>
+        ) : (
+          r.text
+        ),
+      )}
+    </>
+  );
 }
 
 /** The panel: search, grouped commands, arrows and Enter. Use CommandMenuDialog for the mod+K overlay. */
@@ -238,7 +270,9 @@ export function CommandMenu({
                               <motion.span layoutId="command-glide" transition={GLIDE} aria-hidden className="absolute inset-0 -z-10 rounded-sm bg-subtle" />
                             )}
                             {item.icon}
-                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                            <span className="min-w-0 flex-1 truncate">
+                              <Highlighted text={item.label} query={query} />
+                            </span>
                             {item.shortcut && <span className="text-small text-placeholder">{item.shortcut}</span>}
                           </motion.div>
                         );

@@ -1,11 +1,23 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform, type Transition } from "motion/react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useTransform, type Transition } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/joinery/badge/badge";
 import { Button } from "@/components/joinery/button/button";
 import { SegmentedControl } from "@/components/joinery/segmented-control/segmented-control";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 // Motion: the headline rolls its digits like an odometer, every other number counts on a spring,
 // the meter and quota bars fill on a slightly underdamped spring (a hint of weight, no bounce),
@@ -32,7 +44,7 @@ const Still = createContext(false);
 
 /** A number that springs from its last value (0 on mount) to `value`. */
 function SpringNumber({ value, format }: { value: number; format: (n: number) => string }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const still = useContext(Still);
   const mv = useMotionValue(still ? value : 0);
   useEffect(() => {
@@ -304,7 +316,7 @@ export function UsageMeter({
   className,
 }: UsageMeterProps) {
   const [period, setPeriod] = useState(defaultPeriod ?? periods[0]?.value);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
 
   // Autoplay plays the period shown first, if it is a current one (it has a today)
@@ -410,12 +422,12 @@ export function UsageMeter({
                   key={f.label}
                   title={`${f.label}: ${fmt(f.credits)}`}
                   className={cn("h-full transition-colors duration-500", tones[Math.min(i, tones.length - 1)])}
-                  initial={animated ? { width: "0%", opacity: 1 } : false}
+                  initial={live ? { width: "0%", opacity: 1 } : false}
                   animate={{
                     width: `${(f.credits / Math.max(limit, total)) * 100}%`,
                     opacity: nearLimit && !reduce ? [1, 0.72, 1] : 1,
                   }}
-                  transition={{ width: { ...FILL, delay: i * 0.06 }, opacity: nearLimit ? { ...BREATHE, delay: 1.2 } : { duration: 0.2 } }}
+                  transition={{ width: animated ? { ...FILL, delay: i * 0.06 } : { duration: 0 }, opacity: nearLimit ? { ...BREATHE, delay: 1.2 } : { duration: 0.2 } }}
                 />
               ))}
               {!atLimit && <span className="h-full flex-1 bg-border" />}
@@ -426,7 +438,7 @@ export function UsageMeter({
             {p?.features.map((f, i) => (
               <motion.li
                 key={f.label}
-                initial={animated ? { opacity: 0, y: 6, filter: "blur(3px)" } : false}
+                initial={live ? { opacity: 0, y: 6, filter: "blur(3px)" } : false}
                 animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                 transition={{ ...SETTLE, delay: 0.08 + Math.min(i, 8) * 0.04 }}
                 className="flex h-7 items-center gap-2.5"
@@ -474,7 +486,7 @@ export function UsageMeter({
                       className={cn("transition-colors duration-300", fill)}
                       style={{ originY: 1 }}
                       // grows from the baseline on arrival; while time runs, today's bar rises as credits land
-                      initial={animated ? { scaleY: 0, opacity: 1, attrY: h - bh, height: bh } : false}
+                      initial={live ? { scaleY: 0, opacity: 1, attrY: h - bh, height: bh } : false}
                       animate={{ scaleY: 1, attrY: h - bh, height: bh, opacity: isToday && d != null && !reduce ? [1, 0.55, 1] : 1 }}
                       transition={{
                         scaleY: { type: "spring", stiffness: 260, damping: 20, delay: 0.1 + Math.min(i, 30) * 0.018 },
@@ -503,9 +515,9 @@ export function UsageMeter({
                     {q.limit != null && q.used != null && (
                       <motion.div
                         className="h-full rounded-full bg-ink/70"
-                        initial={animated ? { width: "0%" } : false}
+                        initial={live ? { width: "0%" } : false}
                         animate={{ width: `${Math.min(100, (q.used / q.limit) * 100)}%` }}
-                        transition={{ ...FILL, delay: 0.3 + i * 0.08 }}
+                        transition={animated ? { ...FILL, delay: 0.3 + i * 0.08 } : { duration: 0 }}
                       />
                     )}
                   </div>

@@ -43,15 +43,15 @@ function Drawing({ accent, density }: { accent: string; density: AppearanceDensi
           <span key={i} className="h-1.5 rounded-full bg-border" style={{ width: `${w * 4}px` }} />
         ))}
       </div>
-      <div className={cn("flex min-w-0 flex-1 flex-col rounded-md bg-surface p-2 shadow-card", density === "compact" ? "gap-1" : "gap-1.5")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col rounded-md bg-surface p-2 shadow-card transition-[gap] duration-300 motion-reduce:transition-none", density === "compact" ? "gap-1" : "gap-1.5")}>
         <span className="flex items-center justify-between">
           <span className="h-2 w-12 rounded-full bg-ink" />
-          <span className={cn("h-3 w-7 rounded-sm", accent)} />
+          <span className={cn("h-3 w-7 rounded-sm transition-colors duration-300 motion-reduce:transition-none", accent)} />
         </span>
         <span className="h-1.5 w-20 rounded-full bg-border" />
         <span className="mt-1 flex flex-col gap-1 rounded-sm bg-tray p-0.5">
           {Array.from({ length: rows }, (_, i) => (
-            <span key={i} className={cn("flex items-center gap-1 rounded-[3px] bg-surface px-1", density === "compact" ? "h-2" : "h-2.5")}>
+            <span key={i} className={cn("flex items-center gap-1 rounded-[3px] bg-surface px-1 transition-[height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none", density === "compact" ? "h-2" : "h-2.5", i >= 4 && "animate-in fade-in-0 duration-300 motion-reduce:animate-none")}>
               <span className="size-1.5 rounded-full bg-border-strong" />
               <span className="h-1 flex-1 rounded-full bg-border" />
             </span>

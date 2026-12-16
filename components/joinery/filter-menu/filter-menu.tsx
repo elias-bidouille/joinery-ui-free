@@ -41,7 +41,12 @@ function useContentHeight() {
   return { ref, height };
 }
 
-export type FilterOption = { value: string; label: string };
+export type FilterOption = {
+  value: string;
+  label: string;
+  /** How many records match this option, shown at the end of the row */
+  count?: number;
+};
 
 export type FilterGroup = {
   id: string;
@@ -75,9 +80,9 @@ export const defaultFilterGroups: FilterGroup[] = [
     id: "status",
     label: "Status",
     options: [
-      { value: "active", label: "Active" },
-      { value: "invited", label: "Invited" },
-      { value: "suspended", label: "Suspended" },
+      { value: "active", label: "Active", count: 52 },
+      { value: "invited", label: "Invited", count: 9 },
+      { value: "suspended", label: "Suspended", count: 3 },
     ],
   },
   {
@@ -85,9 +90,9 @@ export const defaultFilterGroups: FilterGroup[] = [
     label: "Role",
     prefixChip: true,
     options: [
-      { value: "owner", label: "Owner" },
-      { value: "admin", label: "Admin" },
-      { value: "member", label: "Member" },
+      { value: "owner", label: "Owner", count: 1 },
+      { value: "admin", label: "Admin", count: 6 },
+      { value: "member", label: "Member", count: 57 },
     ],
   },
   {
@@ -95,10 +100,10 @@ export const defaultFilterGroups: FilterGroup[] = [
     label: "Last active",
     prefixChip: true,
     options: [
-      { value: "today", label: "Today" },
-      { value: "7d", label: "Last 7 days" },
-      { value: "30d", label: "Last 30 days" },
-      { value: "older", label: "Over 30 days" },
+      { value: "today", label: "Today", count: 28 },
+      { value: "7d", label: "Last 7 days", count: 15 },
+      { value: "30d", label: "Last 30 days", count: 7 },
+      { value: "older", label: "Over 30 days", count: 5 },
     ],
   },
 ];
@@ -247,8 +252,14 @@ export function FilterMenu({
                           className="flex h-[30px] items-center gap-2.5 rounded-md pr-1.5 pl-6 transition-colors hover:bg-subtle has-focus-visible:bg-subtle"
                         >
                           <Checkbox id={id} data-filter-row="option" checked={checked} onCheckedChange={(v) => toggle(g.id, o.value, v === true)} />
-                          <label htmlFor={id} className="flex-1 cursor-pointer text-body text-ink">
+                          <label htmlFor={id} className="flex flex-1 cursor-pointer items-center justify-between gap-2 text-body text-ink">
                             {o.label}
+                            {o.count !== undefined && (
+                              // the count of matching members, ink once the option is on
+                              <span className={cn("text-small tabular-nums transition-colors duration-150", checked ? "text-ink" : "text-muted-foreground")}>
+                                {o.count}
+                              </span>
+                            )}
                           </label>
                         </motion.div>
                       );

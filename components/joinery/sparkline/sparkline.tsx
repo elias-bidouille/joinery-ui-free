@@ -1,9 +1,21 @@
 "use client";
 
-import { useId } from "react";
-import { MotionConfig, motion, useReducedMotion } from "motion/react";
+import { useId, useSyncExternalStore } from "react";
+import { MotionConfig, motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { POP, SWEEP, chartStroke, chartSwatch, chartText, linearPath, smoothPath, type ChartColor } from "@/components/joinery/chart-tooltip/chart-tooltip";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 // Motion: the line sweeps in from the left, then the last point pops in at its end; bars grow
 // out of the baseline one after another. Reduced motion keeps fades only.
@@ -47,7 +59,7 @@ export function Sparkline({
   ...props
 }: SparklineProps) {
   const gid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
   const n = data.length;
   // bars stand on zero; a line spans its own range, so the trend reads at any level
@@ -66,7 +78,7 @@ export function Sparkline({
                 aria-hidden
                 className={cn("block min-w-0 flex-1 origin-bottom rounded-xs", chartSwatch[color], i < n - 1 && "opacity-35")}
                 style={{ height: `${Math.max(6, ((v - lo) / (hi - lo)) * 100)}%` }}
-                initial={animated ? { scaleY: 0 } : false}
+                initial={live ? { scaleY: 0 } : false}
                 animate={{ scaleY: 1 }}
                 transition={{ ...POP, delay: animated ? Math.min(i, 20) * 0.025 : 0 }}
               />
@@ -95,9 +107,9 @@ export function Sparkline({
               viewBox={`0 0 1000 ${height}`}
               preserveAspectRatio="none"
               className="absolute inset-0 size-full overflow-visible"
-              initial={animated ? { clipPath: "inset(-4px 100% -4px -4px)" } : false}
+              initial={live ? { clipPath: "inset(-4px 100% -4px -4px)" } : false}
               animate={{ clipPath: "inset(-4px -4px -4px -4px)" }}
-              transition={SWEEP}
+              transition={animated ? SWEEP : { duration: 0 }}
             >
               {area ? (
                 <>
@@ -117,7 +129,7 @@ export function Sparkline({
                 aria-hidden
                 className={cn("absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface", chartSwatch[color])}
                 style={{ left: `${last.x / 10}%`, top: last.y }}
-                initial={animated ? { scale: 0, opacity: 0 } : false}
+                initial={live ? { scale: 0, opacity: 0 } : false}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ ...POP, delay: animated ? 0.75 : 0 }}
               />

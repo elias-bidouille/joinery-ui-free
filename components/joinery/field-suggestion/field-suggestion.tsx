@@ -1,13 +1,25 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useState, type ComponentProps, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion, type Transition } from "motion/react";
+import { useEffect, useEffectEvent, useId, useState, type ComponentProps, type ReactNode, useSyncExternalStore } from "react";
+import { AnimatePresence, MotionConfig, motion, type Transition } from "motion/react";
 import { Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/joinery/button/button";
 import { controlClassName } from "@/components/joinery/input/input";
 import { Kbd } from "@/components/joinery/kbd/kbd";
 import { Spinner } from "@/components/joinery/spinner/spinner";
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+function subscribeReduced(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+/** Reduced motion, hydration safe: false on the server and while hydrating, then the real value. */
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
+}
+
 
 export type FieldSuggestionProps = Omit<ComponentProps<"input">, "value" | "defaultValue" | "onChange"> & {
   /** Field label */
@@ -65,7 +77,7 @@ export const defaultFieldSuggestionData = {
 
 /** A soft light sweeping across the text while it loads. Static under reduced motion. */
 function Shimmer({ children, still }: { children: ReactNode; still?: boolean }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   if (reduce || still) return <span className="text-muted-foreground">{children}</span>;
   return (
     <motion.span
@@ -126,7 +138,7 @@ export function FieldSuggestion({
     onAccept?.(suggestion);
   };
   // Autoplay: the person's beats, one timeout each; the first click or key hands the field back
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const [takenOver, setTakenOver] = useState(false);
   const playing = autoplay && live && !reduce && !takenOver && !!suggestion && !disabled;
   const [beat, setBeat] = useState(0);

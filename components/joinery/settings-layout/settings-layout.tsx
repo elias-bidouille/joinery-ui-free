@@ -1,7 +1,8 @@
 "use client";
 
-import { useId, useLayoutEffect, useState, type ReactNode } from "react";
-import { Check, Copy, History, Mail, Search, SearchX, Sparkle, Bell } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion, type Transition } from "motion/react";
+import { Check, CircleCheck, Copy, History, Mail, Search, SearchX, Sparkle, Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AppShell, BrandMark, type AppShellProps } from "@/components/joinery/app-shell/app-shell";
 import { ShellPage } from "@/components/joinery/app-shell/members-page";
@@ -36,6 +37,9 @@ export * from "./settings-layout-data";
 
 const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-focus";
 const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
+/** The save bar rises on a spring and sinks back the same way */
+const BAR: Transition = { type: "spring", stiffness: 520, damping: 38, mass: 0.7 };
+const barMotion = { initial: { opacity: 0, y: 10, scale: 0.96 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: 10, scale: 0.96 } };
 
 /** Direct children arrive one after the other (40 ms apart, capped at 8). */
 const staggerChildren =
@@ -351,6 +355,21 @@ export function SettingsLayout({
   }
   const [query, setQuery] = useState("");
   const active = onSectionChange ? section : local;
+  // A save that resolves (the bar was saving, then goes away) leaves a short Saved chip behind
+  const saving = !!saveBar?.saving;
+  const [wasSaving, setWasSaving] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+  if (saving && !wasSaving) setWasSaving(true);
+  if (!saveBar && wasSaving) {
+    setWasSaving(false);
+    setSavedFlash(true);
+  }
+  if (saveBar && savedFlash) setSavedFlash(false);
+  useEffect(() => {
+    if (!savedFlash) return;
+    const t = setTimeout(() => setSavedFlash(false), 1600);
+    return () => clearTimeout(t);
+  }, [savedFlash]);
   const label = nav.flatMap((g) => g.items).find((i) => i.id === active)?.label ?? "";
   const head = header === undefined ? { title: label } : header;
 
@@ -395,11 +414,24 @@ export function SettingsLayout({
         <div key={active} className={cn("flex min-h-full min-w-0 flex-1 flex-col gap-5 self-stretch", staggerChildren)}>
           {head && <SettingsSectionHeader {...head} />}
           {children}
-          {saveBar && (
-            <div className="sticky bottom-0 z-10 mt-auto flex justify-center pt-1">
-              <SettingsSaveBar {...saveBar} />
-            </div>
-          )}
+          <MotionConfig reducedMotion="user">
+            <AnimatePresence mode="wait" initial={false}>
+              {saveBar ? (
+                <motion.div key="bar" {...barMotion} transition={BAR} className="sticky bottom-0 z-10 mt-auto flex justify-center pt-1">
+                  <SettingsSaveBar {...saveBar} className={cn("animate-none", saveBar.className)} />
+                </motion.div>
+              ) : savedFlash ? (
+                <motion.div key="saved" {...barMotion} transition={BAR} className="sticky bottom-0 z-10 mt-auto flex justify-center pt-1">
+                  <p role="status" className="flex h-10 items-center gap-2 rounded-xl bg-surface pr-4 pl-3 text-body font-medium text-ink shadow-popover">
+                    <motion.span initial={{ scale: 0.4, rotate: -30, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ type: "spring", stiffness: 520, damping: 22, delay: 0.05 }} className="flex">
+                      <CircleCheck className="size-4 text-success" />
+                    </motion.span>
+                    {defaultSettingsCopy.savedLabel}
+                  </p>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </MotionConfig>
         </div>
       </div>
     </div>

@@ -58,6 +58,7 @@ export const defaultSettingsCopy = {
   title: "Settings",
   description: "Your account and the Northwind workspace, shared by 64 members",
   searchPlaceholder: "Search settings",
+  savedLabel: "Changes saved",
 };
 
 /* ---------------------------------------------------------------------------------------------

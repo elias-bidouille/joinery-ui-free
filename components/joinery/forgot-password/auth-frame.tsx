@@ -125,7 +125,7 @@ export function AuthFrame({ product = "Harbor", question, switchAction, copyrigh
         </footer>
       </div>
       {aside && (
-        <aside className="relative flex w-[784px] shrink-0 flex-col overflow-hidden rounded-xl bg-tray animate-in fade-in-0 duration-500 fill-mode-backwards [animation-delay:120ms] motion-reduce:animate-none">
+        <aside className="relative flex w-[784px] max-w-[56%] shrink-0 flex-col overflow-hidden rounded-xl bg-tray animate-in fade-in-0 duration-500 fill-mode-backwards [animation-delay:120ms] motion-reduce:animate-none">
           {aside}
         </aside>
       )}
@@ -207,7 +207,7 @@ export function AuthProductVisual() {
 export function AuthAside({ title, body, visual }: { title: ReactNode; body?: ReactNode; /** Replaces the product visual */ visual?: ReactNode }) {
   return (
     <>
-      <div className="flex max-w-[560px] shrink-0 flex-col gap-2 pt-14 pl-14">
+      <div className="flex max-w-[560px] shrink-0 flex-col gap-2 pt-14 pr-10 pl-14">
         <h2 className="text-heading text-ink">{title}</h2>
         {body && <p className="max-w-[520px] text-body-lg text-muted-foreground">{body}</p>}
       </div>

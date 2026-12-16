@@ -14,7 +14,8 @@ export * from "./description-list-data";
 
 // Motion: the row actions fade in on hover or focus. Copy swaps its icon for a check that pops on
 // a spring. Edit swaps the value for an input in place (a quick cross-fade); Enter or leaving the
-// field saves, Escape puts the old value back. Reduced motion keeps fades only.
+// field saves (a check pops after the new value for a beat), Escape puts the old value back.
+// Reduced motion keeps fades only.
 const POP: Transition = { type: "spring", stiffness: 520, damping: 30, mass: 0.6 };
 const QUICK: Transition = { duration: 0.12, ease: "easeOut" };
 
@@ -118,6 +119,10 @@ function Row({
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  // A check pops after a value that just changed, then goes
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(savedTimer.current), []);
   const text = textOf(item.value);
   const isText = item.value == null || typeof item.value === "string" || item.value.kind === "text";
   const copyText = typeof item.copy === "string" ? item.copy : text;
@@ -129,7 +134,11 @@ function Row({
   }
   function save() {
     setEditing(false);
-    if (draft.trim() !== text) onSave(draft.trim());
+    if (draft.trim() === text) return;
+    onSave(draft.trim());
+    setSaved(true);
+    clearTimeout(savedTimer.current);
+    savedTimer.current = setTimeout(() => setSaved(false), 1400);
   }
 
   const actions =
@@ -164,6 +173,22 @@ function Row({
       ) : (
         <motion.span key="view" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: QUICK }} className="flex min-w-0 items-center">
           <Value value={item.value} empty={empty} />
+          <AnimatePresence initial={false}>
+            {saved ? (
+              <motion.span
+                key="saved"
+                role="status"
+                aria-label="Saved"
+                initial={{ opacity: 0, scale: 0.5, filter: "blur(2px)" }}
+                animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                exit={{ opacity: 0, scale: 0.5, filter: "blur(2px)", transition: QUICK }}
+                transition={POP}
+                className="ml-1.5 inline-flex shrink-0 text-success"
+              >
+                <Check aria-hidden className="size-3.5" />
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
         </motion.span>
       )}
     </AnimatePresence>

@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { useId, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import {
   ChartEmpty,
@@ -22,6 +22,18 @@ import {
 import { ChartLegend, useHiddenSeries } from "@/components/joinery/chart-legend/chart-legend";
 import { Skeleton } from "@/components/joinery/skeleton/skeleton";
 import { orderData, orderSeries } from "./bar-chart-data";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 // Motion: bars grow out of the baseline one column after another on a weighted spring (rows
 // grow from the left when horizontal). New data or a series switched off in the legend springs
@@ -91,7 +103,7 @@ export function BarChart({
   className,
 }: BarChartProps) {
   const id = useId();
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
   const [plotRef, width] = useChartWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(defaultActive ?? null);
@@ -264,12 +276,12 @@ export function BarChart({
                           width={barW}
                           rx={2}
                           className={chartFill[s.color]}
-                          initial={animated ? { attrX: x, attrY: base, height: 0, opacity: off ? 0 : 1 } : false}
+                          initial={live ? { attrX: x, attrY: base, height: 0, opacity: off ? 0 : 1 } : false}
                           animate={{ attrX: x, attrY: y, height: bh, opacity: off ? 0 : 1 }}
                           transition={{
                             attrX: GLIDE,
-                            attrY: { ...FILL, delay: animated ? Math.min(i, 12) * 0.035 : 0 },
-                            height: { ...FILL, delay: animated ? Math.min(i, 12) * 0.035 : 0 },
+                            attrY: animated ? { ...FILL, delay: Math.min(i, 12) * 0.035 } : { duration: 0 },
+                            height: animated ? { ...FILL, delay: Math.min(i, 12) * 0.035 } : { duration: 0 },
                             opacity: { duration: 0.2 },
                           }}
                         />
@@ -294,7 +306,7 @@ export function BarChart({
             : ticks.map((i) => (
                 <motion.span
                   key={`${i}-${data[i].label}`}
-                  initial={animated ? { opacity: 0, y: 2 } : false}
+                  initial={live ? { opacity: 0, y: 2 } : false}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ ...SETTLE, delay: animated ? Math.min(i, 12) * 0.035 : 0 }}
                   className={cn("absolute top-0 -translate-x-1/2 truncate text-center whitespace-nowrap transition-colors duration-150", at === i && "text-ink")}
@@ -360,9 +372,9 @@ export function BarChart({
                             <motion.span
                               key={s.key}
                               className={cn("block h-full shrink-0 rounded-xs", chartSwatch[s.color])}
-                              initial={animated ? { width: "0%" } : false}
+                              initial={live ? { width: "0%" } : false}
                               animate={{ width: `${frac(v) * 100}%`, opacity: off ? 0 : 1 }}
-                              transition={{ width: { ...FILL, delay: animated ? Math.min(i, 12) * 0.04 : 0 }, opacity: { duration: 0.2 } }}
+                              transition={{ width: animated ? { ...FILL, delay: Math.min(i, 12) * 0.04 } : { duration: 0 }, opacity: { duration: 0.2 } }}
                             />
                           );
                         })}
@@ -372,9 +384,9 @@ export function BarChart({
                         <motion.span
                           key={s.key}
                           className={cn("block rounded-xs", visible.length > 1 ? "h-2" : "h-3", chartSwatch[s.color])}
-                          initial={animated ? { width: "0%" } : false}
+                          initial={live ? { width: "0%" } : false}
                           animate={{ width: `${frac(value(d, s.key)) * 100}%` }}
-                          transition={{ ...FILL, delay: animated ? Math.min(i, 12) * 0.04 : 0 }}
+                          transition={animated ? { ...FILL, delay: Math.min(i, 12) * 0.04 } : { duration: 0 }}
                         />
                       ))
                     )}

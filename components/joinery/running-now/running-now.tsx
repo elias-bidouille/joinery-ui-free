@@ -1,13 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Popover as PopoverPrimitive } from "radix-ui";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion, type Transition, type Variants } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, type Transition, type Variants } from "motion/react";
 import { Check, ChevronDown, ChevronRight, Clock, Layers, LifeBuoy, Pause, Play, Receipt, Sparkles, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/joinery/badge/badge";
 import { Button } from "@/components/joinery/button/button";
 import { Spinner } from "@/components/joinery/spinner/spinner";
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+function subscribeReduced(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+/** Reduced motion, hydration safe: false on the server and while hydrating, then the real value. */
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
+}
 
 export type RunAgent = "assistant" | "billing" | "support" | "ops";
 export type RunStatus = "needs-you" | "running" | "paused";
@@ -237,7 +248,7 @@ function StatusPill({ status }: { status: Row["status"] }) {
 
 /** The agent face; a soft ring breathes around it while its run is running. */
 function Face({ agent, live }: { agent: RunAgent; live: boolean }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   return (
     <span aria-hidden className="relative grid size-5 shrink-0 place-items-center rounded-sm bg-subtle text-muted-foreground [&_svg]:size-3">
       {faces[agent]}
@@ -303,7 +314,7 @@ export function RunningNow({
   className,
 }: RunningNowProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
   const pool = incoming ?? (initialRuns === defaultRuns ? defaultIncomingRuns : []);
   const [state, setState] = useState<Live>(() => ({ rows: initialRuns, pool, ticks: {}, beats: 0, serial: 0, nudge: 0 }));

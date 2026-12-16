@@ -73,7 +73,7 @@ function FrameDialog({
   return (
     <DialogPrimitive.Root open={open && container !== null} onOpenChange={onOpenChange} modal={false}>
       <DialogPrimitive.Portal container={container ?? undefined}>
-        <div aria-hidden onClick={() => onOpenChange(false)} className={cn("inset-0 z-40 bg-scrim animate-in fade-in-0 duration-200 motion-reduce:animate-none", container ? "absolute" : "fixed")} />
+        <div aria-hidden onClick={() => onOpenChange(false)} className={cn("inset-0 z-40 bg-scrim duration-200 motion-reduce:animate-none", open ? "animate-in fade-in-0" : "animate-out fade-out-0", container ? "absolute" : "fixed")} />
         <DialogPrimitive.Content
           onOpenAutoFocus={(e) => {
             if (!focusOnOpen) e.preventDefault();

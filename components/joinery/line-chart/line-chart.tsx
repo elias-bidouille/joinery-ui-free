@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { useId, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import {
   ChartEmpty,
@@ -30,11 +30,24 @@ import { ChartLegend, useHiddenSeries, type ChartLegendItem } from "@/components
 import { Skeleton } from "@/components/joinery/skeleton/skeleton";
 import { revenueData, revenueSeries } from "./line-chart-data";
 
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
+
 // Motion: on mount the lines (and areas) sweep open from left to right. New data morphs every
 // line to its new shape on a weighted spring while the axis labels crossfade to the new scale.
 // Legend entries switch a series off: its line fades and the axis rescales to the lines left
 // (stacked areas fold their layer down). The guide, dots and tooltip glide on a spring and snap
-// to the nearest day. Reduced motion keeps fades only.
+// to the nearest day, and the day under the guide lights up on the axis. Reduced motion keeps
+// fades only.
 
 export type SeriesChartProps = {
   /** Heading on the tray */
@@ -126,7 +139,7 @@ export function SeriesChart({
 }: BaseProps) {
   const id = useId();
   const gid = svgId(id);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
   const [plotRef, width] = useChartWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(defaultActive ?? null);
@@ -216,6 +229,21 @@ export function SeriesChart({
     });
   }
   const footer = datum && stacked && visible.length > 1 ? { name: "Total", value: format(visible.reduce((sum, s) => sum + value(datum, s.key), 0)) } : undefined;
+
+  // the tooltip keeps clear of the lines: above the highest point when it fits, else under the lowest
+  const tipH = 30 + rows.length * 20 + (footer ? 26 : 0);
+  const dotYs = datum
+    ? [
+        ...visible.map((s) => py(stacked ? upper[s.key][at as number] : value(datum, s.key))),
+        // the dashed previous period counts too, so the card never sits on it
+        ...(showPrevious ? (stacked ? [py(previousTotal(datum))] : visible.map((s) => py(datum.previous?.[s.key] ?? 0))) : []),
+      ]
+    : [];
+  const tipY = !dotYs.length
+    ? 0
+    : Math.min(...dotYs) - 14 - tipH >= 0
+      ? Math.min(...dotYs) - 14 - tipH
+      : Math.max(0, Math.min(Math.max(...dotYs) + 14, height - tipH + 4));
 
   const legendItems: ChartLegendItem[] = series.map((s) => ({ key: s.key, name: s.name, color: s.color, value: format(data.reduce((sum, d) => sum + value(d, s.key), 0)) }));
   if (hasPrevious) {
@@ -311,7 +339,7 @@ export function SeriesChart({
               </AnimatePresence>
 
               {width && !empty && !loading ? (
-                <motion.div className="absolute inset-0" initial={animated ? sweepFrom : false} animate={sweepTo} transition={SWEEP}>
+                <motion.div className="absolute inset-0" initial={live ? sweepFrom : false} animate={sweepTo} transition={animated ? SWEEP : { duration: 0 }}>
                   <svg className="absolute inset-0 size-full overflow-visible" viewBox={`0 0 1000 ${height}`} preserveAspectRatio="none" aria-hidden>
                     {kind === "area" ? (
                       <defs>
@@ -402,7 +430,7 @@ export function SeriesChart({
                   : null}
               </AnimatePresence>
 
-              <ChartTooltip open={at !== null} x={at !== null ? px(at) : 0} flip={at !== null && xPct(at) > 55} title={datum?.label} rows={rows} footer={footer} />
+              <ChartTooltip open={at !== null} x={at !== null ? px(at) : 0} y={tipY} flip={at !== null && xPct(at) > 55} title={datum?.label} rows={rows} footer={footer} />
             </div>
 
             <span aria-hidden />
@@ -428,6 +456,28 @@ export function SeriesChart({
                         ))}
                       </AnimatePresence>
                     )}
+              {/* the day under the guide, in ink over the ticks, glides with it */}
+              <AnimatePresence>
+                {at !== null && datum ? (
+                  <motion.span
+                    key="active-day"
+                    className="pointer-events-none absolute top-0 left-0"
+                    initial={{ x: px(at), opacity: 0 }}
+                    animate={{ x: px(at), opacity: 1 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                    transition={{ x: GLIDE, opacity: { duration: 0.15 } }}
+                  >
+                    <motion.span
+                      className="block rounded-sm bg-surface px-1 font-medium whitespace-nowrap text-ink"
+                      initial={false}
+                      animate={{ x: at === 0 ? "-4px" : at === count - 1 ? "calc(-100% + 4px)" : "-50%" }}
+                      transition={GLIDE}
+                    >
+                      {datum.label}
+                    </motion.span>
+                  </motion.span>
+                ) : null}
+              </AnimatePresence>
             </div>
           </div>
 
@@ -459,7 +509,7 @@ export function SeriesChart({
 
 /** A quiet placeholder shape that breathes while the data loads. */
 function LoadingShape({ kind, width, height }: { kind: "line" | "area"; width: number; height: number }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const inner = height - INSET * 2;
   const pts = [0.42, 0.55, 0.48, 0.62, 0.58, 0.7, 0.66].map((f, i) => ({ x: (i / 6) * width, y: INSET + inner * (1 - f) }));
   const line = smoothPath(pts);

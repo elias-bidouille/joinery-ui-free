@@ -139,7 +139,7 @@ export function Tooltip({
         <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
         <TooltipContent side={side} align={align} sideOffset={sideOffset} className={className}>
           <span>{content}</span>
-          {shortcut && <Kbd className="-mr-1 border-on-primary/15 bg-on-primary/10 text-on-primary/70">{shortcut}</Kbd>}
+          {shortcut && <Kbd className="-mr-1 border-on-primary/15 bg-on-primary/10 text-on-primary/70 shadow-none data-held:bg-on-primary/25 data-held:text-on-primary">{shortcut}</Kbd>}
         </TooltipContent>
       </TooltipPrimitive.Root>
     </TooltipPrimitive.Provider>

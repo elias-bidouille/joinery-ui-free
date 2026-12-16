@@ -2,7 +2,7 @@
 
 import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
-import { MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, type Transition } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/joinery/button/button";
 import { DialogPanel } from "@/components/joinery/dialog/dialog";
@@ -35,6 +35,49 @@ type ConfirmProps = {
   className?: string;
 };
 
+// Motion: the modal is the Dialog's (it springs out of its trigger). While you type the confirm
+// text, a check draws itself at the end of the field the moment it matches, and leaves as soon
+// as it no longer does. Reduced motion keeps fades only.
+const POP: Transition = { type: "spring", stiffness: 560, damping: 30, mass: 0.6 };
+const DRAW: Transition = { type: "spring", stiffness: 300, damping: 26 };
+
+type ConfirmInputProps = ComponentProps<typeof Input> & { matched: boolean };
+
+/** The Input of the type-to-confirm field, with a check that draws itself once the text matches. */
+function ConfirmInput({ matched, ...props }: ConfirmInputProps) {
+  return (
+    <div className="relative">
+      <Input inputClassName="pr-6" {...props} />
+      <AnimatePresence initial={false}>
+        {matched ? (
+          <motion.svg
+            key="ok"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6, transition: { duration: 0.12, ease: "easeOut" } }}
+            transition={POP}
+            className="pointer-events-none absolute top-1/2 right-2.5 -mt-2 size-4 text-success"
+          >
+            <motion.path
+              d="M3.5 8.5l3 3 6-7"
+              stroke="currentColor"
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={DRAW}
+            />
+          </motion.svg>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 /** The type-to-confirm field and whether it matches. */
 function useConfirmField(confirmText?: string) {
   const id = useId();
@@ -45,7 +88,14 @@ function useConfirmField(confirmText?: string) {
       id={id}
       label={`Type ${confirmText} to confirm`}
     >
-      <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} placeholder={confirmText} />
+      <ConfirmInput
+        matched={ok}
+        value={typed}
+        onChange={(e) => setTyped(e.target.value)}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder={confirmText}
+      />
     </Field>
   ) : null;
   return { ok, field };

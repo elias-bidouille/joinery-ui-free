@@ -147,6 +147,7 @@ const contentClass: Record<TableCellContent, string> = {
   actions: "w-11 px-2 text-right",
 };
 
+/** Body cell. Right-aligned cells (numbers, dates) use tabular figures so digits line up down the column. */
 export function TableCell({ content = "text", align = "left", className, ...props }: TableCellProps) {
-  return <td className={"text-body " + cn("align-middle whitespace-nowrap", contentClass[content], align === "right" && "text-right", className)} {...props} />;
+  return <td className={"text-body " + cn("align-middle whitespace-nowrap", contentClass[content], align === "right" && "text-right tabular-nums", className)} {...props} />;
 }

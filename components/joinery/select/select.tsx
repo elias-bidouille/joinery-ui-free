@@ -102,7 +102,7 @@ export const selectContentClassName =
 
 /** Shared row look of an option. Pair with data-highlighted / data-state=checked. */
 export const selectItemClassName =
-  "shrink-0 relative flex h-8 cursor-default select-none items-center gap-2 rounded-sm px-2.5 text-muted-foreground outline-none transition-colors duration-150 ease-out " +
+  "shrink-0 relative flex h-8 cursor-default select-none items-center gap-2 whitespace-nowrap rounded-sm px-2.5 text-muted-foreground outline-none transition-colors duration-150 ease-out " +
   "data-highlighted:bg-subtle data-highlighted:text-ink data-[state=checked]:font-medium data-[state=checked]:text-ink " +
   "data-disabled:pointer-events-none data-disabled:opacity-50";
 
@@ -195,7 +195,7 @@ export function Select({
               animate="open"
               className={cn(
                 selectContentClassName,
-                "max-h-(--radix-select-content-available-height) w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) will-change-transform",
+                "max-h-(--radix-select-content-available-height) w-max min-w-(--radix-select-trigger-width) origin-(--radix-select-content-transform-origin) will-change-transform",
               )}
             >
               <SelectPrimitive.Viewport className="flex flex-col gap-px">

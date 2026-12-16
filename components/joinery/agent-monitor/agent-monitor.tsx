@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
-import {
-  AnimatePresence,
-  LayoutGroup,
-  MotionConfig,
-  motion,
-  animate,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-  type Transition,
-  type Variants,
-} from "motion/react";
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, MotionConfig, motion, animate, useMotionValue, useTransform, type Transition, type Variants } from "motion/react";
 import { CircleAlert, Clock, LifeBuoy, Maximize2, Minimize2, Pause, Play, Receipt, RotateCw, Sparkles, Square, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/joinery/badge/badge";
 import { Button } from "@/components/joinery/button/button";
 import { Spinner } from "@/components/joinery/spinner/spinner";
 import { AppLogo } from "@/components/joinery/app-logo/app-logo";
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+function subscribeReduced(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+/** Reduced motion, hydration safe: false on the server and while hydrating, then the real value. */
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
+}
 
 export type AgentKind = "assistant" | "billing" | "support" | "ops";
 export type AgentMonitorStatus = "running" | "needs-you" | "paused" | "finished" | "failed" | "stopped";
@@ -161,7 +161,7 @@ function useRadii() {
 
 /** The spend: the number inside the formatted string ("$0.42") springs to its value, decimals kept. */
 function SpringAmount({ text, fromZero = true }: { text: string; fromZero?: boolean }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const match = text.match(/\d+(?:[.,]\d+)?/);
   const target = match ? Number(match[0].replace(",", ".")) : NaN;
   const decimals = match ? (match[0].split(/[.,]/)[1]?.length ?? 0) : 0;
@@ -270,7 +270,7 @@ const faces: Record<AgentKind, ReactNode> = {
 };
 
 function AgentFace({ agent, size = "md", live = false, layoutId }: { agent: AgentKind; size?: "sm" | "md"; live?: boolean; layoutId?: string }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   return (
     <motion.span
       aria-hidden
@@ -352,7 +352,7 @@ export function AgentMonitor(props: AgentMonitorProps) {
   const [folded, setFolded] = useState(props.defaultFolded ?? false);
   const [elapsed, setElapsed] = useState(d.elapsedSeconds);
   const [arrived, setArrived] = useState(false);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = (props.live ?? true) && !reduce;
   // a new elapsedSeconds from the parent (a rewound or resumed run) resets the clock
   const [seenElapsed, setSeenElapsed] = useState(d.elapsedSeconds);

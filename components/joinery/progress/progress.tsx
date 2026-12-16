@@ -1,8 +1,20 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion, useSpring, useTransform, type Transition } from "motion/react";
+import { useEffect, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { AnimatePresence, MotionConfig, motion, useSpring, useTransform, type Transition } from "motion/react";
 import { cn } from "@/lib/utils";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 /** One job the autoplay runs: a label with a running count, and what it reads once done. */
 export type ProgressJob = {
@@ -37,7 +49,7 @@ export type ProgressProps = Omit<ComponentProps<"div">, "children"> & {
 // agree. When a run restarts (the value drops) the spring carries the bar back smoothly instead
 // of snapping. The fill moves with a transform, never the width. Autoplay runs real jobs: the
 // bar moves in bursts and pauses like a real import, the count in the label ticks digit by digit,
-// at the end the label swaps to what was done and the fill turns to success, rests, then the next
+// at the end the label swaps to what was done behind a check that draws itself, the fill turns to success, rests, then the next
 // job slides in. Reduced motion jumps to the value, number included, and plays nothing.
 const FILL = { stiffness: 120, damping: 22, mass: 1 };
 const TICK: Transition = { type: "spring", stiffness: 420, damping: 32, mass: 0.6 };
@@ -123,7 +135,7 @@ export function Progress({
   className,
   ...props
 }: ProgressProps) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
   const playing = autoplay && animated && jobs.length > 0;
   const clock = useJobClock(playing, speed);
@@ -168,7 +180,22 @@ export function Progress({
                     transition={SETTLE}
                   >
                     {complete ? (
-                      job.done
+                      <>
+                        {/* the check draws itself as the job lands */}
+                        <svg aria-hidden viewBox="0 0 16 16" fill="none" className="mr-1.5 size-4 shrink-0 self-center text-success">
+                          <motion.path
+                            d="M3.5 8.5l3 3 6-7"
+                            stroke="currentColor"
+                            strokeWidth={1.75}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            initial={{ pathLength: 0 }}
+                            animate={{ pathLength: 1 }}
+                            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
+                          />
+                        </svg>
+                        {job.done}
+                      </>
                     ) : (
                       <>
                         {`${job.label}, `}

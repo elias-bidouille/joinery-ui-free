@@ -267,7 +267,7 @@ export function AppShell({
       {/* Command menu: a non-modal dialog inside the frame, over a scrim */}
       <DialogPrimitive.Root open={cmdOpen} onOpenChange={setCmdOpen} modal={false}>
         <DialogPrimitive.Portal container={root}>
-          <div aria-hidden onClick={() => setCmdOpen(false)} className="absolute inset-0 z-40 bg-scrim animate-in fade-in-0" />
+          <div aria-hidden onClick={() => setCmdOpen(false)} className={cn("absolute inset-0 z-40 bg-scrim duration-200 motion-reduce:animate-none", cmdOpen ? "animate-in fade-in-0" : "animate-out fade-out-0 duration-150")} />
           <DialogPrimitive.Content
             aria-describedby={undefined}
             onOpenAutoFocus={(e) => {
@@ -277,7 +277,7 @@ export function AppShell({
               // Escape first clears the query (the menu handles it), then closes
               if ((e.target as HTMLInputElement | null)?.value) e.preventDefault();
             }}
-            className="absolute top-[120px] left-1/2 z-50 w-[480px] max-w-[calc(100%-32px)] -translate-x-1/2 outline-none animate-in fade-in-0 zoom-in-95"
+            className="absolute top-[120px] left-1/2 z-50 w-[480px] max-w-[calc(100%-32px)] -translate-x-1/2 outline-none duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:slide-in-from-top-1 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.98] data-[state=closed]:duration-150 data-[state=closed]:ease-in"
           >
             <DialogPrimitive.Title className="sr-only">Command menu</DialogPrimitive.Title>
             <KeepScroll>

@@ -183,7 +183,7 @@ export function PasswordInput({
                     initial={false}
                     animate={{ scaleX: score >= i ? 1 : 0 }}
                     transition={{ ...FILL, delay: score >= i ? (i - 1) * 0.03 : 0 }}
-                    className={cn("absolute inset-0 origin-left rounded-full transition-colors duration-300", fills[score] || "bg-border")}
+                    className={cn("absolute inset-0 origin-left rounded-full transition-colors duration-200 motion-reduce:transition-none", fills[score] || "bg-danger")}
                   />
                 </span>
               ))}

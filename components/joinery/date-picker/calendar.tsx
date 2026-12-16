@@ -1,9 +1,21 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion, type Transition, type Variants } from "motion/react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, useSyncExternalStore } from "react";
+import { AnimatePresence, MotionConfig, motion, type Transition, type Variants } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const REDUCED = "(prefers-reduced-motion: reduce)";
+function subscribeReduced(onChange: () => void) {
+  const mq = window.matchMedia(REDUCED);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+/** Reduced motion, hydration safe: false on the server and while hydrating, then the real value. */
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduced, () => window.matchMedia(REDUCED).matches, () => false);
+}
+
 
 // Motion: changing month slides the grid (and the title) out one side and in from the other, with
 // a soft blur, in the direction you went. The picked day is one ink pill that glides to the day you
@@ -134,7 +146,7 @@ export function CalendarMonth({
 
   // The band sweeps: days that join it wait a little, counted from the band it grows out of
   const uid = useId();
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const bandKey = lo && hi ? `${lo.getTime()}-${hi.getTime()}` : "";
   const [band, setBand] = useState({ key: bandKey, lo: lo?.getTime() ?? 0, hi: hi?.getTime() ?? 0 });
   const [before, setBefore] = useState<{ lo: number; hi: number } | null>(null);

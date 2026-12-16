@@ -167,7 +167,14 @@ export function AccordionContent({ className, children, ...props }: Omit<Compone
   return (
     <AccordionPrimitive.Content forceMount asChild {...props}>
       <motion.div initial={false} animate={open ? "open" : "closed"} variants={panel} inert={!open} className="overflow-hidden">
-        <div className={"text-body " + cn("px-3 pb-3 text-muted-foreground", className)}>{children}</div>
+        <motion.div
+          initial={false}
+          animate={{ y: open ? 0 : -4 }}
+          transition={SETTLE}
+          className={"text-body " + cn("px-3 pb-3 text-muted-foreground", className)}
+        >
+          {children}
+        </motion.div>
       </motion.div>
     </AccordionPrimitive.Content>
   );

@@ -2,8 +2,9 @@
 
 import { useId, useState, type ComponentProps } from "react";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion, type Transition, type Variants } from "motion/react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Select } from "@/components/joinery/select/select";
 
 export type PaginationProps = Omit<ComponentProps<"nav">, "children"> & {
   /** Total number of rows */
@@ -18,7 +19,7 @@ export type PaginationProps = Omit<ComponentProps<"nav">, "children"> & {
   onPageSizeChange?: (size: number) => void;
   /** Choices of the rows per page select. Pass [] to hide it. */
   pageSizes?: number[];
-  /** Shows "1-20 of 1,284" and the rows per page select on the left */
+  /** Shows "1 to 20 of 1,284" and the rows per page select on the left */
   showInfo?: boolean;
 };
 
@@ -36,7 +37,7 @@ const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 
 // Motion: the current page is one soft pill that glides to the page you pick, while the numbers
 // around it slide into their new places as the window of pages moves and ellipses fade in or out.
-// The "1-20" range rolls up when you go forward and down when you go back. Reduced motion: fades only.
+// The "1 to 20" range rolls up when you go forward and down when you go back. Reduced motion: fades only.
 const GLIDE: Transition = { type: "spring", stiffness: 700, damping: 46, mass: 0.5 };
 const SETTLE: Transition = { type: "spring", stiffness: 520, damping: 40, mass: 0.6 };
 const ROLL: Transition = { type: "spring", stiffness: 520, damping: 38 };
@@ -95,37 +96,35 @@ export function Pagination({
 
   return (
     <MotionConfig reducedMotion="user">
-      <nav aria-label="Pagination" className={cn("flex w-full items-center justify-between gap-4", className)} {...props}>
+      <nav aria-label="Pagination" className={cn("@container flex w-full items-center justify-between gap-4", className)} {...props}>
         {showInfo ? (
-          <div className="flex items-center gap-4">
-            <span className="text-body flex text-muted-foreground tabular-nums">
+          <div className="flex shrink-0 items-center gap-4">
+            <span className="text-body flex shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
               <span className="relative flex overflow-hidden">
                 <AnimatePresence initial={false} mode="popLayout" custom={dir}>
                   <motion.span key={`${from}-${to}`} custom={dir} variants={roll} initial="enter" animate="rest" exit="exit" className="block whitespace-nowrap">
-                    {fmt(from)}-{fmt(to)}
+                    {fmt(from)} to {fmt(to)}
                   </motion.span>
                 </AnimatePresence>
               </span>
               &nbsp;of {fmt(total)}
             </span>
             {pageSizes.length > 0 && (
-              <label className="flex items-center gap-2 text-body text-muted-foreground">
-                Rows per page
-                <span className="relative inline-flex">
-                  <select
-                    value={pageSize}
-                    onChange={(e) => resize(Number(e.target.value))}
-                    className="h-7 cursor-pointer appearance-none rounded-md bg-surface pr-[26px] pl-2.5 text-body font-medium text-ink shadow-card outline-none focus-visible:ring-2 focus-visible:ring-focus"
-                  >
-                    {pageSizes.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-2 size-3 -translate-y-1/2 text-muted-foreground" />
+              <div className="flex items-center gap-2 text-body text-muted-foreground">
+                {/* the label gives way first when the bar is narrow; the select keeps its aria-label */}
+                <span aria-hidden className="hidden whitespace-nowrap @min-[600px]:inline">
+                  Rows per page
                 </span>
-              </label>
+                {/* the house Select, never a native dropdown: same pop, glide and drawn check as every list */}
+                <Select
+                  size="sm"
+                  className="w-16"
+                  aria-label="Rows per page"
+                  value={String(pageSize)}
+                  onValueChange={(v) => resize(Number(v))}
+                  options={pageSizes.map((s) => ({ value: String(s), label: String(s) }))}
+                />
+              </div>
             )}
           </div>
         ) : (

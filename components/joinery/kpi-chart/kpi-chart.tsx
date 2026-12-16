@@ -1,19 +1,21 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import {
-  AnimatePresence,
-  MotionConfig,
-  animate,
-  motion,
-  useMotionValue,
-  useReducedMotion,
-  useSpring,
-  useTransform,
-  type Transition,
-} from "motion/react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useSpring, useTransform, type Transition } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Badge, type BadgeTone } from "@/components/joinery/badge/badge";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 // Motion: lines draw themselves in on mount (pathLength), the headline number rolls digit by
 // digit like an odometer, new data morphs every line point to point instead of jumping (the
@@ -140,7 +142,7 @@ const TOOLTIP_GAP = 12;
 const DIGITS = Array.from({ length: 10 }, (_, i) => i);
 
 function Digit({ value, order }: { value: number; order: number }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const still = useContext(Still);
   const spring = useSpring(still ? value : 0, ROLL);
   const y = useTransform(spring, (v) => `${-v * 10}%`);
@@ -229,7 +231,7 @@ type SeriesLineProps = {
 };
 
 function SeriesLine({ points, width, color, hidden, order, lead, shift = 0 }: SeriesLineProps) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const still = useContext(Still);
   const target = toPath(lead ? [lead, ...points] : points);
   const d = useMotionValue(target);
@@ -289,7 +291,7 @@ function SeriesLine({ points, width, color, hidden, order, lead, shift = 0 }: Se
       strokeWidth={2}
       strokeLinejoin="round"
       strokeLinecap="round"
-      initial={reduce || still ? false : { pathLength: 0, opacity: 0 }}
+      initial={still ? false : { pathLength: 0, opacity: 0 }}
       animate={{ pathLength: 1, opacity: hidden ? 0 : 1 }}
       transition={{ pathLength: { ...DRAW, delay: order * 0.07 }, opacity: { duration: hidden ? 0.18 : 0.25, ease: "easeOut" } }}
     />
@@ -387,7 +389,7 @@ export function KpiChart({
   const [active, setActive] = useState<number | null>(defaultActive ?? null);
   const [off, setOff] = useState<string[]>([]);
   const [plotRef, width] = useWidth<HTMLDivElement>();
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
 
   // Streaming: n days have arrived since this data was given; new data starts over at 0
@@ -460,7 +462,7 @@ export function KpiChart({
                   key={typeof change === "string" && !playing ? change : "change"}
                   layout="position"
                   className="inline-flex"
-                  initial={animated ? { opacity: 0, x: -6, scale: 0.94, filter: "blur(4px)" } : false}
+                  initial={live ? { opacity: 0, x: -6, scale: 0.94, filter: "blur(4px)" } : false}
                   animate={{ opacity: 1, x: 0, scale: 1, filter: "blur(0px)", transition: { ...POP, delay: 0.3 } }}
                   exit={{ opacity: 0, scale: 0.94, filter: "blur(2px)", transition: { duration: 0.12 } }}
                   transition={POP}

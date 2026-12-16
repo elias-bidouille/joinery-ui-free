@@ -1,11 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import { Accordion } from "radix-ui";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion, type Transition } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, type Transition } from "motion/react";
 import { ChevronRight, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/joinery/button/button";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 export type SetupTask = {
   id: string;
@@ -71,7 +83,8 @@ const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 // spring and the count rolls. When the last task of a group is ticked, the group closes and the
 // group of the next task opens a beat later, heights on a spring, so the guide walks you forward.
 // The "Next" line swaps with a soft blur; once all is done the bar turns success and a check draws
-// itself in a circle beside the done line. Live, the card settles in and the bar fills from empty.
+// itself in a circle beside the done line while a small confetti fan bursts out of it (only when the
+// guide is finished here, never on one that arrives done). Live, the card settles in and the bar fills from empty.
 // Autoplay plays onboarding: the pointer rests on the next task, presses it, the check draws, the
 // count rolls; a finished group folds and the next opens; at the end every group folds, the guide
 // rests on its completion, fades and starts over. Reduced motion keeps fades only and no autoplay.
@@ -89,6 +102,39 @@ function DrawnCircleCheck({ still }: { still?: boolean }) {
       <motion.circle cx="12" cy="12" r="10" initial={still ? false : { pathLength: 0, rotate: -90 }} animate={{ pathLength: 1 }} transition={{ ...DRAW, delay: 0.1 }} />
       <motion.path d="m9 12 2 2 4-4" initial={still ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ ...DRAW, delay: 0.32 }} />
     </svg>
+  );
+}
+
+// Fixed confetti pieces (no Math.random, same on every render): angle from straight up in degrees,
+// distance, spin, size and colour token. A short fan out of the done check, gone in about 700 ms.
+const PIECES = [
+  [-58, 44, 220, "w-1.5 h-1", "bg-success"], [-42, 60, -180, "w-1 h-1.5", "bg-chart-1"], [-28, 40, 260, "w-1.5 h-1", "bg-chart-3"],
+  [-16, 66, -240, "w-1 h-2", "bg-chart-4"], [-4, 50, 200, "w-1.5 h-1", "bg-success"], [8, 72, -300, "w-1 h-1.5", "bg-chart-5"],
+  [20, 54, 240, "w-1.5 h-1", "bg-chart-1"], [32, 68, -200, "w-1 h-2", "bg-chart-3"], [46, 46, 280, "w-1.5 h-1", "bg-chart-4"],
+  [60, 58, -260, "w-1 h-1.5", "bg-success"], [72, 36, 180, "w-1 h-1", "bg-chart-5"],
+] as const;
+
+/** The guide is finished: a small confetti fan out of the done check, once. Only rendered when motion is allowed. */
+function ConfettiBurst() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute top-1/2 left-[19px] z-10 mt-[3px]">
+      {PIECES.map(([angle, dist, spin, size, colour], i) => {
+        // the check sits at the left edge of the tray: the fan leans right, over the card
+        const r = ((angle + 16) * Math.PI) / 180;
+        const dx = Math.sin(r) * dist;
+        const dy = -Math.cos(r) * dist;
+        return (
+          <motion.span
+            key={i}
+            initial={{ x: 0, y: 0, opacity: 0, rotate: 0, scale: 0.4 }}
+            animate={{ x: [0, dx, dx * 1.08], y: [0, dy, dy + 16], opacity: [1, 1, 0], rotate: spin, scale: [0.4, 1, 0.9] }}
+            // fires as the circle of the done check closes
+            transition={{ duration: 0.7, times: [0, 0.45, 1], ease: ["easeOut", "easeIn"], delay: 0.34 + (i % 4) * 0.015 }}
+            className={cn("absolute -translate-1/2 rounded-[1px]", size, colour)}
+          />
+        );
+      })}
+    </span>
   );
 }
 
@@ -171,7 +217,7 @@ export function SetupGuide({
   className,
 }: SetupGuideProps) {
   const [innerGroups, setGroups] = useState(initialGroups);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
   // The first click or key hands the guide back to the person
   const [takenOver, setTakenOver] = useState(false);
@@ -201,6 +247,14 @@ export function SetupGuide({
   const advance = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => clearTimeout(advance.current ?? undefined), []);
   const pct = (done / Math.max(all.length, 1)) * 100;
+  // finishing the guide (here, not on a guide that arrives done) earns a small burst
+  const allDone = all.length > 0 && !next;
+  const [wasDone, setWasDone] = useState(allDone);
+  const [party, setParty] = useState(0);
+  if (wasDone !== allDone) {
+    setWasDone(allDone);
+    if (allDone && animated) setParty((k) => k + 1);
+  }
 
   const toggle = (groupId: string, task: SetupTask) => {
     const value = !task.done;
@@ -340,7 +394,8 @@ export function SetupGuide({
             })}
           </Accordion.Root>
         </div>
-        <div className="flex h-[30px] items-center gap-1 pt-2 pr-2.5 pb-1.5 pl-3 text-small">
+        <div className="relative flex h-[30px] items-center gap-1 pt-2 pr-2.5 pb-1.5 pl-3 text-small">
+          {party > 0 && !next && <ConfettiBurst key={party} />}
           <Swap id={next ? next.id : "done"} className="flex min-w-0 items-center gap-1">
             {next ? (
               <>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bell, Check, ChevronRight, Headset, PartyPopper, Plug, Shield, Sparkle, Users } from "lucide-react";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { AgentFace, AppShell, defaultAppShellSidebar, type AppShellProps } from "@/components/joinery/app-shell/app-shell";
 import { ShellPage } from "@/components/joinery/app-shell/members-page";
@@ -130,18 +131,51 @@ function NoteCard({ icon, title, description, children }: { icon: ReactNode; tit
   );
 }
 
-/** Done, current or to do */
+/* Confetti: fixed pieces (no Math.random, same on server and client). Angle from straight up, distance, spin, size, token. */
+const PIECES = [
+  [-66, 50, 220, "w-1.5 h-1", "bg-success"], [-50, 68, -180, "w-1 h-1.5", "bg-chart-1"], [-36, 44, 260, "w-1.5 h-1", "bg-chart-3"],
+  [-22, 76, -240, "w-1 h-2", "bg-chart-4"], [-10, 56, 200, "w-1.5 h-1", "bg-success"], [0, 84, -300, "w-1 h-1.5", "bg-chart-5"],
+  [10, 62, 240, "w-1.5 h-1", "bg-chart-1"], [22, 80, -200, "w-1 h-2", "bg-chart-3"], [36, 48, 280, "w-1.5 h-1", "bg-chart-4"],
+  [50, 72, -260, "w-1 h-1.5", "bg-success"], [66, 52, 180, "w-1.5 h-1", "bg-chart-5"], [-74, 34, 300, "w-1 h-1", "bg-chart-1"], [74, 36, -280, "w-1 h-1", "bg-chart-4"],
+] as const;
+
+/** A short confetti fan (about 750 ms) for the last step done. Only mounted when motion is allowed. */
+function ConfettiBurst({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("pointer-events-none absolute z-10", className)}>
+      {PIECES.map(([angle, dist, spin, size, colour], i) => {
+        const r = (angle * Math.PI) / 180;
+        const dx = Math.sin(r) * dist;
+        const dy = -Math.cos(r) * dist;
+        return (
+          <motion.span
+            key={i}
+            initial={{ x: 0, y: 0, opacity: 1, rotate: 0, scale: 0.4 }}
+            animate={{ x: [0, dx, dx * 1.08], y: [0, dy, dy + 18], opacity: [1, 1, 0], rotate: spin, scale: [0.4, 1, 0.9] }}
+            transition={{ duration: 0.74, times: [0, 0.45, 1], ease: ["easeOut", "easeIn"], delay: (i % 4) * 0.015 }}
+            className={cn("absolute -translate-1/2 rounded-[1px]", size, colour)}
+          />
+        );
+      })}
+    </span>
+  );
+}
+
+/** Done, current or to do. Turning done, the mark pops on a spring. */
 function StepMark({ state }: { state: "done" | "current" | "todo" }) {
   return (
-    <span
+    <motion.span
       aria-hidden
+      initial={false}
+      animate={{ scale: state === "done" ? [1, 1.25, 1] : 1 }}
+      transition={{ duration: 0.36, times: [0, 0.4, 1], ease: [0.22, 1, 0.36, 1] }}
       className={cn(
         "grid size-4 shrink-0 place-items-center rounded-full transition-colors duration-200",
         state === "done" ? "bg-info text-on-primary" : state === "current" ? "border-[1.5px] border-ink" : "border-[1.5px] border-border-strong",
       )}
     >
       {state === "done" && <Check strokeWidth={3} className="size-2.5 animate-in zoom-in-50 duration-200 motion-reduce:animate-none" />}
-    </span>
+    </motion.span>
   );
 }
 
@@ -217,10 +251,17 @@ export function OnboardingChecklist({ data = defaultOnboardingChecklistData, def
   const done = steps.filter((s) => s.done).length;
   const pct = Math.round((done / Math.max(steps.length, 1)) * 100);
   const shown = useMounted();
+  const allDone = done === steps.length && steps.length > 0;
+  // The last step done here: the bar turns green and a short burst leaves it (skipped with reduced motion)
+  const [burst, setBurst] = useState(0);
 
   const complete = (id: string) => {
     const next = steps.map((s) => (s.id === id ? { ...s, done: true, description: s.doneDescription ?? s.description, meta: "Just now" } : s));
     setSteps(next);
+    if (next.every((s) => s.done) && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setBurst((b) => b + 1);
+      setTimeout(() => setBurst(0), 900);
+    }
     onStepsChange?.(next);
     setOpen(next.find((s) => !s.done)?.id);
   };
@@ -283,12 +324,18 @@ export function OnboardingChecklist({ data = defaultOnboardingChecklistData, def
     <section className="flex flex-col rounded-xl bg-tray p-1">
       <div className="flex h-10 items-center gap-2 px-3">
         <h2 className="text-body font-medium text-ink">{data.checklistTitle}</h2>
-        <span className="text-body text-muted-foreground tabular-nums">
-          {done} of {steps.length} done
+        <span className={cn("text-body tabular-nums transition-colors duration-300", allDone ? "text-success" : "text-muted-foreground")}>
+          {allDone ? `All ${steps.length} done` : `${done} of ${steps.length} done`}
         </span>
         <span className="flex-1" />
-        <div role="progressbar" aria-label={data.checklistTitle} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done} className="h-1 w-40 overflow-hidden rounded-full bg-border">
-          <div className={cn("h-full rounded-full bg-info transition-[width] duration-700 motion-reduce:transition-none", EASE)} style={{ width: shown ? `${pct}%` : 0 }} />
+        <div className="relative">
+          <div role="progressbar" aria-label={data.checklistTitle} aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done} className="h-1 w-40 overflow-hidden rounded-full bg-border">
+            <div
+              className={cn("h-full rounded-full transition-[width,background-color] duration-700 motion-reduce:transition-none", allDone ? "bg-success" : "bg-info", EASE)}
+              style={{ width: shown ? `${pct}%` : 0 }}
+            />
+          </div>
+          {burst > 0 && <ConfettiBurst key={burst} className="top-0 right-0" />}
         </div>
         <span className="w-8 text-right text-small text-muted-foreground tabular-nums">
           <CountUp value={`${pct}%`} />

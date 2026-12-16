@@ -1,8 +1,20 @@
 "use client";
 
-import type { ComponentProps } from "react";
-import { MotionConfig, motion, useReducedMotion } from "motion/react";
+import { useSyncExternalStore, type ComponentProps } from "react";
+import { MotionConfig, motion } from "motion/react";
 import { cn } from "@/lib/utils";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 export type SkeletonProps = ComponentProps<"div"> & {
   /** text: 12 px bar; circle: 32 px disc; block: 80 px panel. Size with className. */
@@ -22,7 +34,7 @@ const shapes = {
 const BREATHE = { duration: 1.8, repeat: Infinity, ease: "easeInOut" as const, delay: 0.3 };
 
 export function Skeleton({ shape = "text", className, ...props }: SkeletonProps) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   return (
     <MotionConfig reducedMotion="user">
       <motion.div

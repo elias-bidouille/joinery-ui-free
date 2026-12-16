@@ -1,10 +1,22 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useState, type ReactNode } from "react";
-import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useReducedMotion, useTransform, type Transition } from "motion/react";
+import { createContext, useContext, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AnimatePresence, LayoutGroup, MotionConfig, animate, motion, useMotionValue, useTransform, type Transition } from "motion/react";
 import { cn } from "@/lib/utils";
 import { Badge, type BadgeTone } from "@/components/joinery/badge/badge";
 import { SegmentedControl } from "@/components/joinery/segmented-control/segmented-control";
+
+// Reduced motion as a store: the server and the hydrating render both read false, then the client
+// value applies, so a page never hydrates differently for people who reduce motion.
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(onChange: () => void) {
+  const m = window.matchMedia(REDUCE_QUERY);
+  m.addEventListener("change", onChange);
+  return () => m.removeEventListener("change", onChange);
+}
+function useReducedMotionSafe() {
+  return useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE_QUERY).matches, () => false);
+}
 
 // Motion: the bar sweeps open from the left on mount while the total rolls its digits like an
 // odometer. Switching the range morphs every segment to its new share on a spring (a part that
@@ -27,7 +39,7 @@ const Still = createContext(false);
 
 /** A number that springs from its last value (0 on mount) to `value`. */
 function SpringNumber({ value, format }: { value: number; format: (n: number) => string }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const still = useContext(Still);
   const mv = useMotionValue(still ? value : 0);
   useEffect(() => {
@@ -231,7 +243,7 @@ export function CompactBreakdown({
 }: CompactBreakdownProps) {
   const [rangeValue, setRangeValue] = useState(defaultRange ?? ranges[0]?.value);
   const [hovered, setHovered] = useState<number | null>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const animated = live && !reduce;
   const range = ranges.find((r) => r.value === rangeValue) ?? ranges[0];
   // Autoplay: revenue lands on the range shown; the first click or key keeps what landed and stops
@@ -299,9 +311,9 @@ export function CompactBreakdown({
           {/* the bar sweeps open once; after that each segment morphs to its share and trades places by layout */}
           <motion.div
             className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full"
-            initial={animated ? { clipPath: "inset(0 100% 0 0)" } : false}
+            initial={live ? { clipPath: "inset(0 100% 0 0)" } : false}
             animate={{ clipPath: "inset(0 0% 0 0)" }}
-            transition={SWEEP}
+            transition={animated ? SWEEP : { duration: 0 }}
             aria-hidden
           >
             {parts.map((p, i) => (
@@ -323,7 +335,7 @@ export function CompactBreakdown({
                   key={p.name}
                   layout="position"
                   onMouseEnter={() => setHovered(i)}
-                  initial={animated ? { opacity: 0, y: 4 } : false}
+                  initial={live ? { opacity: 0, y: 4 } : false}
                   animate={{ opacity: hovered !== null && hovered !== i ? 0.6 : 1, y: 0 }}
                   transition={{ layout: MORPH, y: { ...SETTLE, delay: Math.min(i, 8) * 0.04 }, opacity: { duration: 0.15, delay: 0 } }}
                   className="relative flex h-7 items-center gap-2.5"

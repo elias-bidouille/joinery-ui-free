@@ -7,14 +7,15 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/joinery/badge/badge";
 
 // Motion: the same as Segmented control's underline. The active line is one shared layout element
-// that glides to the tab you press or arrow to, on a spring; labels crossfade their colour and a new
-// panel rises in with a soft blur (only after the first switch, so the first paint is still).
+// that glides to the tab you press or arrow to, on a spring; labels and icons crossfade their colour
+// and a new panel slides in from the side of the tab you picked (from the right when it sits to the
+// right of the old one) with a soft blur, only after the first switch, so the first paint is still.
 // Reduced motion keeps fades only.
 const GLIDE: Transition = { type: "spring", stiffness: 700, damping: 46, mass: 0.5 };
 const SETTLE: Transition = { type: "spring", stiffness: 420, damping: 36 };
 
-type TabsState = { value?: string; switched: boolean };
-const TabsContext = createContext<TabsState>({ switched: false });
+type TabsState = { value?: string; switched: boolean; dir: number; groupId?: string };
+const TabsContext = createContext<TabsState>({ switched: false, dir: 1 });
 
 export type TabsProps = Omit<ComponentProps<typeof TabsPrimitive.Root>, "orientation">;
 
@@ -22,6 +23,8 @@ export type TabsProps = Omit<ComponentProps<typeof TabsPrimitive.Root>, "orienta
 export function Tabs({ defaultValue, value, onValueChange, className, children, ...props }: TabsProps) {
   const [inner, setInner] = useState(defaultValue);
   const [switched, setSwitched] = useState(false);
+  // Which way the new panel slides in: from the right when the tab is to the right of the old one
+  const [dir, setDir] = useState(1);
   const groupId = useId();
   return (
     <MotionConfig reducedMotion="user">
@@ -30,6 +33,10 @@ export function Tabs({ defaultValue, value, onValueChange, className, children, 
         value={value}
         defaultValue={defaultValue}
         onValueChange={(v) => {
+          const tabs = [...document.querySelectorAll<HTMLElement>(`[data-tabs-group="${groupId}"]`)].map((t) => t.dataset.value);
+          const from = tabs.indexOf(value ?? inner);
+          const to = tabs.indexOf(v);
+          if (from !== -1 && to !== -1) setDir(to >= from ? 1 : -1);
           setInner(v);
           setSwitched(true);
           onValueChange?.(v);
@@ -37,7 +44,7 @@ export function Tabs({ defaultValue, value, onValueChange, className, children, 
         className={cn("flex flex-col gap-4", className)}
         {...props}
       >
-        <TabsContext value={{ value: value ?? inner, switched }}>
+        <TabsContext value={{ value: value ?? inner, switched, dir, groupId }}>
           <LayoutGroup id={groupId}>{children}</LayoutGroup>
         </TabsContext>
       </TabsPrimitive.Root>
@@ -65,12 +72,12 @@ export type TabsTriggerProps = ComponentProps<typeof TabsPrimitive.Trigger> & {
 const triggerClass =
   "relative -mb-px inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-sm px-0.5 text-muted-foreground outline-none transition-colors duration-150 hover:text-ink " +
   "focus-visible:ring-2 focus-visible:ring-focus data-[state=active]:text-ink disabled:pointer-events-none disabled:opacity-50 " +
-  "[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground";
+  "[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground [&_svg]:transition-colors [&_svg]:duration-150 hover:[&_svg]:text-ink data-[state=active]:[&_svg]:text-ink";
 
 export function TabsTrigger({ value, icon, count, className, children, ...props }: TabsTriggerProps) {
-  const { value: current } = useContext(TabsContext);
+  const { value: current, groupId } = useContext(TabsContext);
   return (
-    <TabsPrimitive.Trigger value={value} className={"text-body font-medium " + cn(triggerClass, className)} {...props}>
+    <TabsPrimitive.Trigger value={value} data-value={value} data-tabs-group={groupId} className={"text-body font-medium " + cn(triggerClass, className)} {...props}>
       {value === current ? (
         <motion.span layoutId="tabs-line" transition={GLIDE} aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-primary" />
       ) : null}
@@ -83,10 +90,10 @@ export function TabsTrigger({ value, icon, count, className, children, ...props 
 
 /** The panel shown for one tab value. */
 export function TabsContent({ className, children, ...props }: ComponentProps<typeof TabsPrimitive.Content>) {
-  const { switched } = useContext(TabsContext);
+  const { switched, dir } = useContext(TabsContext);
   return (
     <TabsPrimitive.Content className={cn("rounded-md outline-none focus-visible:ring-2 focus-visible:ring-focus", className)} {...props}>
-      <motion.div initial={switched ? { opacity: 0, y: 4, filter: "blur(2px)" } : false} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={SETTLE}>
+      <motion.div initial={switched ? { opacity: 0, x: dir * 12, filter: "blur(2px)" } : false} animate={{ opacity: 1, x: 0, filter: "blur(0px)" }} transition={SETTLE}>
         {children}
       </motion.div>
     </TabsPrimitive.Content>

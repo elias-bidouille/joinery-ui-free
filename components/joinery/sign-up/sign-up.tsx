@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Building2, Check, ChevronLeft, ChevronRight, Eye, EyeOff } from "lucide-react";
+import { motion } from "motion/react";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/joinery/app-shell/app-shell";
 import { AuthAsideHead, AuthDivider, AuthHead, AuthLayout, AuthLegal, ProviderButtons } from "@/components/joinery/sign-in/auth-layout";
@@ -230,6 +231,45 @@ export type SignUpBlockProps = {
 
 const order: SignUpStep[] = ["account", "workspace", "invite", "done"];
 
+/** Eight short rays that leave the badge and fade, once, when the workspace is created (under 700 ms). Hidden with reduced motion. */
+const rayTones = ["bg-success", "bg-info", "bg-warning", "bg-success", "bg-info", "bg-warning", "bg-success", "bg-info"];
+function Sparks() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 motion-reduce:hidden">
+      {rayTones.map((tone, i) => (
+        <span key={i} className="absolute top-1/2 left-1/2 h-0 w-0" style={{ transform: `rotate(${i * 45 + 22}deg)` }}>
+          <motion.span
+            className={cn("absolute -left-px h-2 w-0.5 rounded-full", tone)}
+            initial={{ y: -16, opacity: 0, scaleY: 1 }}
+            animate={{ y: [-16, -30], opacity: [0, 1, 0], scaleY: [1, 1, 0.3] }}
+            transition={{ duration: 0.6, delay: 0.18 + (i % 2) * 0.04, ease: [0.22, 1, 0.36, 1], times: [0, 0.3, 1] }}
+          />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** The success badge of the last step: the tile pops, the tick draws itself, rays leave it. */
+function ReadyBadge() {
+  return (
+    <span className="relative grid size-10 place-items-center">
+      <motion.span
+        aria-hidden
+        className="grid size-10 place-items-center rounded-lg bg-success-soft text-success"
+        initial={{ scale: 0.6, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 520, damping: 24, mass: 0.7 }}
+      >
+        <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+          <motion.path d="M5 12.5l4.5 4.5L19 7.5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.35, delay: 0.12, ease: "easeOut" }} />
+        </svg>
+      </motion.span>
+      <Sparks />
+    </span>
+  );
+}
+
 /** Four steps (account, workspace, invite, done) with a live preview of the workspace on the right. */
 export function SignUpBlock({
   step: stepProp = "workspace",
@@ -405,7 +445,7 @@ export function SignUpBlock({
     const doneCount = steps.filter((s) => s.done).length;
     form = (
       <>
-        <AuthHead title={fill(data.done.title, vars)} description={fill(data.done.description, vars)} />
+        <AuthHead icon={<ReadyBadge />} title={fill(data.done.title, vars)} description={fill(data.done.description, vars)} />
         <section className="flex flex-col rounded-xl bg-tray p-1">
           <div className="flex h-9 items-center justify-between px-3">
             <h2 className="text-body font-medium text-ink">{data.done.nextTitle}</h2>

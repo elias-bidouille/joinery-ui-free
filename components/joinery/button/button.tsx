@@ -87,7 +87,10 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-linear-to-b from-primary-top to-primary-bottom text-on-primary shadow-[inset_0_1px_0_var(--primary-edge),var(--shadow-primary)] hover:before:bg-on-primary/7",
+    "bg-linear-to-b from-primary-top to-primary-bottom text-on-primary shadow-[inset_0_1px_0_var(--primary-edge),var(--shadow-primary)] hover:before:bg-on-primary/7 " +
+    // Dark: half a light pill reads as a flat grey block, so a disabled primary (not a loading one) turns into a ghost of itself
+    "dark:disabled:not-aria-busy:bg-none dark:disabled:not-aria-busy:bg-primary/10 dark:disabled:not-aria-busy:text-ink/40 dark:disabled:not-aria-busy:opacity-100 dark:disabled:not-aria-busy:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_12%,transparent)] " +
+    "dark:aria-disabled:not-aria-busy:bg-none dark:aria-disabled:not-aria-busy:bg-primary/10 dark:aria-disabled:not-aria-busy:text-ink/40 dark:aria-disabled:not-aria-busy:opacity-100 dark:aria-disabled:not-aria-busy:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--ink)_12%,transparent)]",
   secondary: "bg-surface text-ink shadow-card hover:before:bg-subtle",
   ghost: "text-ink hover:before:bg-subtle",
   destructive: "bg-danger-soft text-danger hover:before:bg-danger-soft",

@@ -223,7 +223,17 @@ const aliases: Record<string, AppLogoName> = {
 export function appLogoName(app: string): AppLogoName | null {
   const key = app.toLowerCase().replace(/[\s.]/g, "");
   if (key in marks) return key as AppLogoName;
-  return aliases[key] ?? null;
+  if (aliases[key]) return aliases[key];
+  // "Shopify store", "HubSpot portal", "Stripe billing": the longest known name the label starts with
+  let best: AppLogoName | null = null;
+  let len = 0;
+  for (const [k, v] of [...Object.keys(marks).map((m) => [m, m as AppLogoName] as const), ...Object.entries(aliases)]) {
+    if (k.length > len && k.length >= 4 && key.startsWith(k)) {
+      best = v;
+      len = k.length;
+    }
+  }
+  return best;
 }
 
 // Gradient and mask ids (jl-drive-a...) get a suffix per logo: two logos on a page would otherwise
