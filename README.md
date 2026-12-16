@@ -1,6 +1,6 @@
 # Joinery UI: free shadcn/ui screens and components for SaaS apps
 
-[Website](https://joineryui.com) | [Components](https://joineryui.com/components) | [Screens](https://joineryui.com/screens) | [Docs](https://joineryui.com/docs) | [Pro](https://joineryui.com/pricing)
+[Website](https://joineryui.com) | [Components](https://joineryui.com/components) | [Screens](https://joineryui.com/screens) | [Docs](https://joineryui.com/docs) | [Figma](https://www.figma.com/community/file/1715092933923899363) | [Pro](https://joineryui.com/pricing)
 
 88 free, MIT licensed shadcn/ui blocks for the inside of a SaaS app: dashboard, data table, settings, auth pages, onboarding, command palette, empty states and the app shell around them. React, Tailwind CSS 4 and Radix UI, installed with the shadcn CLI. No account, no token.
 
@@ -38,6 +38,10 @@ npx shadcn@latest add https://joineryui.com/r/<name>.json
 - [llms.txt](https://joineryui.com/llms.txt) and [llms-full.txt](https://joineryui.com/llms-full.txt) for coding agents
 - [Joinery agent skill](https://joineryui.com/skills/joinery/SKILL.md) for Claude Code, Codex and Cursor
 - Docs MCP server and the shadcn MCP setup in [the docs](https://joineryui.com/docs)
+
+## Figma
+
+The free components and screens are on the Figma Community: [Joinery UI Free](https://www.figma.com/community/file/1715092933923899363), with light and dark modes and variables named like the code tokens. Each item page on [joineryui.com](https://joineryui.com) also has a Copy for Figma button that pastes the item, variants included, into any Figma file.
 
 ## Free screens
 
@@ -143,4 +147,4 @@ This repository holds the 88 free items. [Joinery Pro](https://joineryui.com/pri
 
 ## License
 
-MIT for the code in this repository, see [LICENSE](LICENSE). Pro items and the Figma file are covered by the [Joinery terms](https://joineryui.com/terms). Questions: contact@joineryui.com.
+MIT for the code in this repository, see [LICENSE](LICENSE). Pro items and the Pro Figma file are covered by the [Joinery terms](https://joineryui.com/terms). Questions: contact@joineryui.com.
